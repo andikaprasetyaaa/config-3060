@@ -109,6 +109,19 @@ Test-Cli 'unknown slug refused' @('launch', 'no-such/model', '--dry-run') -1
 Test-Cli 'show --help' @('show', '--help') 0 'usage'
 Test-Cli 'unknown command' @('frobnicate') -1
 
+# hardware.env must hold the profile on a line of its own (a comma/plus precedence bug once folded it into a comment)
+$hw = Read-C3EnvFile (Join-Path $env:C3_CONFIG_DIR 'hardware.env')
+$hwp = [string]$hw['C3_HW_PROFILE']
+Assert-Eq 'hardware.env names a known profile' 'True' ([string]($hwp -ne '' -and (Test-Path -LiteralPath (Join-Path $root "profiles\hardware\$hwp.env"))))
+Assert-Eq 'hardware.env names the OS' 'windows' $hw['C3_DETECTED_OS']
+
+# router preset: a fake download (right size, no content) gives the router one model to list
+$emb = Read-C3EnvFile (Join-Path $root 'models\embeddinggemma-300m\q8.env')
+$dir = Join-Path $env:C3_DATA_DIR ('models\' + ($emb['C3_HF_REPO'] -replace '/', '__'))
+New-Item -ItemType Directory -Path $dir -Force | Out-Null
+$fs = [IO.File]::Create((Join-Path $dir $emb['C3_HF_FILE'])); $fs.SetLength([int64]$emb['C3_FILE_BYTES']); $fs.Close()
+Test-Cli 'router preset starts with version = 1' @('router', '--dry-run', '--with-helpers') 0 '(?m)^\s*version = 1\s*$'
+
 Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 $ver = $PSVersionTable.PSVersion
 Write-Output ("PowerShell {0}.{1}: passed {2}, failed {3}" -f $ver.Major, $ver.Minor, $script:Pass, $script:Fail)
