@@ -18,7 +18,7 @@ jobs:
     name: Linux (bash 5, Python)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Versions
         run: |
@@ -59,7 +59,7 @@ jobs:
     name: macOS (bash 3.2)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Use the system bash 3.2
         run: |
@@ -89,7 +89,7 @@ jobs:
     name: Windows (PowerShell 5.1 and 7)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: PowerShell and cmd files are ASCII-only
         shell: pwsh
