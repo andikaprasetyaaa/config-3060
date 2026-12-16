@@ -1,0 +1,65 @@
+# =============================================================================
+# config-3060 · Open WebUI in front of the local llama-server
+# -----------------------------------------------------------------------------
+# Easiest:  ./c3060 webui        (Windows: .\c3060.ps1 webui)  → http://127.0.0.1:3000
+#
+# llama-server listens on 127.0.0.1 by default, so how Open WebUI reaches it
+# depends on the Docker you have. Pick the profile (c3060 webui does this):
+#
+#   --profile host     Docker Engine on Linux. Open WebUI shares the host
+#                      network and talks to 127.0.0.1:8060 directly.
+#   --profile desktop  Docker Desktop (Windows, WSL2 integration, macOS).
+#                      host.docker.internal reaches services on the host's
+#                      127.0.0.1.
+#
+#   docker compose -f compose/openwebui.yml --profile host up -d
+#
+# Models: with `./c3060 router` running, every downloaded model shows up in
+# the model picker and loads when you choose it. Documents/RAG use the
+# embedding slug if it runs (./c3060 launch embeddinggemma-300m/q8, port 8061).
+# If you set LLAMA_API_KEY for llama-server, export it before `up`.
+# Docs: docs/INTEGRATIONS.md
+# =============================================================================
+x-webui: &webui
+  image: ${WEBUI_IMAGE:-ghcr.io/open-webui/open-webui:main}
+  volumes:
+    - open-webui:/app/backend/data
+  restart: unless-stopped
+
+x-webui-env: &webui-env
+  OPENAI_API_KEY: "${LLAMA_API_KEY:-none}"
+  ENABLE_OLLAMA_API: "false"
+  # single-user laptop: no sign-up screen (set WEBUI_AUTH=true when sharing it)
+  WEBUI_AUTH: "${WEBUI_AUTH:-false}"
+  RAG_EMBEDDING_ENGINE: openai
+  RAG_OPENAI_API_KEY: "${LLAMA_API_KEY:-none}"
+  RAG_EMBEDDING_MODEL: embeddinggemma-300m
+
+services:
+  open-webui-host:
+    <<: *webui
+    profiles: [host]
+    container_name: config3060-openwebui
+    network_mode: host
+    environment:
+      <<: *webui-env
+      PORT: "${WEBUI_PORT:-3000}"
+      HOST: "${WEBUI_BIND:-127.0.0.1}"
+      OPENAI_API_BASE_URL: "http://127.0.0.1:${C3_PORT:-8060}/v1"
+      RAG_OPENAI_API_BASE_URL: "http://127.0.0.1:8061/v1"
+
+  open-webui-desktop:
+    <<: *webui
+    profiles: [desktop]
+    container_name: config3060-openwebui
+    ports:
+      - "${WEBUI_BIND:-127.0.0.1}:${WEBUI_PORT:-3000}:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      <<: *webui-env
+      OPENAI_API_BASE_URL: "http://host.docker.internal:${C3_PORT:-8060}/v1"
+      RAG_OPENAI_API_BASE_URL: "http://host.docker.internal:8061/v1"
+
+volumes:
+  open-webui:

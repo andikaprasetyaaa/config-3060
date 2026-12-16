@@ -1,0 +1,27 @@
+# Runtime state, logs, bench results and reports (c3060 writes them here)
+.run/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Models never belong in git
+*.gguf
+*.gguf.part
+
+# Local settings and secrets
+.env
+*.local.env
+settings.env
+hardware.env
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini

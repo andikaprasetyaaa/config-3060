@@ -1,0 +1,39 @@
+# =============================================================================
+# config-3060 · model router: every downloaded slug behind one endpoint
+# -----------------------------------------------------------------------------
+# `./c3060 router --docker` writes .run/router-docker.ini (one section per
+# downloaded slug, paths under /models) and starts this file. llama-server
+# loads a model on its first request and, with --models-max 1, unloads the
+# previous one first, so a 6 GB card never holds two.
+# =============================================================================
+services:
+  llama-router:
+    image: ${C3_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-v1.1.1}
+    container_name: ${C3_CONTAINER:-config3060-p8060}
+    env_file:
+      - ${C3_ENV_FILE:-../.run/p8060.env}
+    environment:
+      LLAMA_ARG_HOST: 0.0.0.0
+      LLAMA_ARG_PORT: "8080"
+      NVIDIA_DISABLE_REQUIRE: ${C3_NVIDIA_DISABLE_REQUIRE:-false}
+    command: --host 0.0.0.0 --port 8080 ${C3_EXTRA_ARGS:---models-preset /config/router.ini --models-max 1}
+    ports:
+      - "${C3_BIND:-127.0.0.1}:${C3_PORT:-8060}:8080"
+    volumes:
+      - "${C3_MODEL_DIR:-~/.local/share/config-3060/models}:/models:ro"
+      - "${C3_ROUTER_INI:-../.run/router-docker.ini}:/config/router.ini:ro"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${C3_GPU:-0}"]
+              capabilities: [gpu]
+    labels:
+      config3060.slug: router
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: "2"
+    restart: "${C3_RESTART:-no}"

@@ -1,0 +1,57 @@
+# =============================================================================
+# config-3060 · one llama-server for one slug, in the official llama.cpp image
+# -----------------------------------------------------------------------------
+# `./c3060 launch --docker <slug>` writes .run/p<port>.env (the merged
+# LLAMA_ARG_* settings of the slug) and starts this file with the variables
+# below. To run it by hand:
+#
+#   ./c3060 launch --docker qwen3.5-4b/q6k --dry-run     # prints the command
+#
+# Variables (all set by c3060):
+#   C3_ENV_FILE    merged settings for llama-server (LLAMA_ARG_*)
+#   C3_MODEL_DIR   host folder with the GGUF files, mounted read-only at /models
+#   C3_BIND        host address to publish on (127.0.0.1 = this machine only)
+#   C3_PORT        host port (8060 chat, 8012 FIM, 8061 embeddings)
+#   C3_EXTRA_ARGS  extra llama-server flags that have no LLAMA_ARG_* variable
+#   C3_IMAGE       llama.cpp image; default is the build the catalog targets
+#   C3_GPU         GPU index (nvidia-smi numbering)
+#   C3_NVIDIA_DISABLE_REQUIRE  true on drivers older than the image's CUDA
+# =============================================================================
+services:
+  llama-server:
+    image: ${C3_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-v1.1.1}
+    container_name: ${C3_CONTAINER:-config3060-p8060}
+    env_file:
+      - ${C3_ENV_FILE:-../.run/p8060.env}
+    environment:
+      # inside the container the server always listens on 0.0.0.0:8080;
+      # C3_BIND/C3_PORT decide what the host exposes
+      LLAMA_ARG_HOST: 0.0.0.0
+      LLAMA_ARG_PORT: "8080"
+      NVIDIA_DISABLE_REQUIRE: ${C3_NVIDIA_DISABLE_REQUIRE:-false}
+    command: --host 0.0.0.0 --port 8080 ${C3_EXTRA_ARGS:-}
+    ports:
+      - "${C3_BIND:-127.0.0.1}:${C3_PORT:-8060}:8080"
+    volumes:
+      - "${C3_MODEL_DIR:-~/.local/share/config-3060/models}:/models:ro"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${C3_GPU:-0}"]
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 600s
+    labels:
+      config3060.slug: "${C3_SLUG:-}"
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: "2"
+    restart: "${C3_RESTART:-no}"

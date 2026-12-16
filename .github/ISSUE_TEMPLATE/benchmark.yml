@@ -1,0 +1,45 @@
+name: Benchmark result
+description: Share a measured row from c3060 bench, to be added to BENCHMARKS.md
+title: "[bench] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Measured results only, please. Run `c3060 verify` and then `c3060 bench` as described in
+        [BENCHMARKS.md](https://github.com/andikaprasetyaaa/config-3060/blob/main/BENCHMARKS.md#how-to-measure),
+        and paste the row it prints. You can also open a pull request that adds the row yourself.
+  - type: input
+    id: slug
+    attributes:
+      label: Slug
+      placeholder: qwen3.5-4b/q6k
+    validations:
+      required: true
+  - type: textarea
+    id: row
+    attributes:
+      label: The row printed by c3060 bench
+      description: Copy it exactly as printed.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: verify
+    attributes:
+      label: Did c3060 verify pass on this machine?
+      options:
+        - "Yes"
+        - "No (please describe below)"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Power mode, Hybrid or dGPU-only, RAM size and channels, driver version, and anything you changed from the defaults.
+  - type: textarea
+    id: json
+    attributes:
+      label: Full result (optional)
+      description: On Linux, `c3060 bench` also saves a JSON file under `.run/bench/`. Paste it here if you can.
+      render: json

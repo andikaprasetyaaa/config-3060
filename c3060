@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# =============================================================================
+# config-3060 — local LLMs on RTX 3060 GPUs, tuned for the Lenovo Legion 5 first.
+# Linux and WSL2 (bash 3.2+). On Windows use .\c3060.ps1 — same commands.
+# =============================================================================
+
+# resolve symlinks, so `ln -s ~/config-3060/c3060 ~/.local/bin/c3060` works
+_src=${BASH_SOURCE[0]}
+while [ -L "$_src" ]; do
+  _dir=$(cd -P "$(dirname "$_src")" && pwd)
+  _src=$(readlink "$_src")
+  case $_src in /*) ;; *) _src="$_dir/$_src";; esac
+done
+C3_ROOT=$(cd -P "$(dirname "$_src")" && pwd)
+unset _src _dir
+
+set -o pipefail
+# shellcheck source=scripts/lib/common.sh
+. "$C3_ROOT/scripts/lib/common.sh"
+# shellcheck source=scripts/lib/detect.sh
+. "$C3_ROOT/scripts/lib/detect.sh"
+# shellcheck source=scripts/lib/models.sh
+. "$C3_ROOT/scripts/lib/models.sh"
+# shellcheck source=scripts/lib/server.sh
+. "$C3_ROOT/scripts/lib/server.sh"
+# shellcheck source=scripts/lib/misc.sh
+. "$C3_ROOT/scripts/lib/misc.sh"
+
+usage() {
+  cat <<EOF
+${_B}config-3060 $C3_VERSION${_N} — local LLMs on RTX 3060 GPUs (Legion 5 first) · llama.cpp $C3_LLAMACPP_BUILD
+
+${_B}Get going${_N}
+  setup                     check the driver, detect the machine, install llama.cpp, fetch a model
+  launch [slug]             start a model (default: the best fit for this machine)
+  verify [--long]           does it answer? chat, streaming, tool calls (+ vision / FIM / embeddings)
+  stop [--port N|--all]     stop it
+
+${_B}Models${_N}
+  list [--all] [--pick P]   the catalog, filtered to what fits this GPU and RAM
+  show <slug>               what a slug is, its settings, a VRAM and speed estimate
+  download <slug>...        fetch from Hugging Face (resumable, sha256-checked)
+  models | rm <slug>        what is on disk | delete one
+
+${_B}Running${_N}
+  status | logs [-f]        servers, readiness, GPU memory / temperature / power
+  bench                     measure prefill and generation speed (a row for BENCHMARKS.md)
+  router                    one endpoint for every downloaded model, swapped on demand
+  webui [up|down]           Open WebUI chat interface on http://127.0.0.1:3000 (Docker)
+
+${_B}This machine${_N}
+  detect                    GPU, Legion generation, RAM, power state → hardware profile
+  tune [--apply]            power mode, Dynamic Boost and other laptop settings
+  calc [slug|--all]         estimate VRAM/RAM and speed before downloading
+  install [--cuda 12|13]    the official llama.cpp CUDA build (no Docker needed)
+  settings | config [slug]  saved overrides | the merged view and where each value comes from
+  report                    a diagnostics file for bug reports
+
+Every command has --help. Docs: README.md, docs/LEGION5.md, docs/TROUBLESHOOTING.md
+EOF
+}
+
+main() {
+  local cmd=${1:-help}
+  [ $# -gt 0 ] && shift
+  case ${1:-} in -h|--help)  # commands that have no options of their own
+    case $cmd in
+      setup)     echo "usage: c3060 setup   (driver check, detect, then offers llama.cpp and the default model; asks before each download)"; exit 0;;
+      show|info) echo "usage: c3060 show <slug>   (the slug's notes, files, llama-server settings and a VRAM/speed estimate)"; exit 0;;
+      models)    echo "usage: c3060 models   (the GGUF files on disk, which slugs use each one, free space)"; exit 0;;
+      rm|remove) echo "usage: c3060 rm <slug>   (deletes the slug's files after asking; warns when another slug shares them)"; exit 0;;
+      report)    echo "usage: c3060 report   (writes .run/report-*.md for bug reports; secrets removed, home folder shown as ~)"; exit 0;;
+    esac;;
+  esac
+  case $cmd in
+    setup)              cmd_setup "$@";;
+    detect)             cmd_detect "$@";;
+    list|ls)            cmd_list "$@";;
+    show|info)          cmd_show "$@";;
+    download|pull)      cmd_download "$@";;
+    models)             cmd_models "$@";;
+    rm|remove)          cmd_rm "$@";;
+    install)            cmd_install "$@";;
+    launch|start|run)   cmd_launch "$@";;
+    stop)               cmd_stop "$@";;
+    status|ps)          cmd_status "$@";;
+    logs|log)           cmd_logs "$@";;
+    router)             cmd_router "$@";;
+    verify|test)        cmd_verify "$@";;
+    bench)              cmd_bench "$@";;
+    calc)               cmd_calc "$@";;
+    settings)           cmd_settings "$@";;
+    config)             cmd_config "$@";;
+    tune)               cmd_tune "$@";;
+    report)             cmd_report "$@";;
+    webui)              cmd_webui "$@";;
+    version|--version|-V) echo "config-3060 $C3_VERSION (llama.cpp $C3_LLAMACPP_BUILD / $C3_LLAMACPP_VERSION)";;
+    help|-h|--help)     usage;;
+    *) c3_err "unknown command '$cmd'"; echo; usage >&2; exit 2;;
+  esac
+}
+
+main "$@"
