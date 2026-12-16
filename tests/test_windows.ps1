@@ -21,10 +21,22 @@ foreach ($e in @(Get-ChildItem Env: | Where-Object { $_.Name -like 'LLAMA_ARG_*'
 
 $script:Pass = 0
 $script:Fail = 0
+function Add-Failure([string]$Message) {
+    $script:Fail++
+    Write-Output "FAIL $Message"
+    if ($env:GITHUB_ACTIONS -eq 'true') {  # an annotation, so the failure shows on the pull request
+        $m = $Message.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+        if ($m.Length -gt 4000) { $m = $m.Substring(0, 4000) }
+        Write-Output "::error title=tests/test_windows.ps1 (PowerShell $($PSVersionTable.PSVersion.Major))::$m"
+    }
+}
 function Assert-Eq([string]$Name, $Expected, $Actual) {
     if ([string]$Expected -ceq [string]$Actual) { $script:Pass++ }
-    else { $script:Fail++; Write-Output ("FAIL {0}`n  expected: [{1}]`n  actual:   [{2}]" -f $Name, $Expected, $Actual) }
+    else { Add-Failure ("{0}`n  expected: [{1}]`n  actual:   [{2}]" -f $Name, $Expected, $Actual) }
 }
+
+# anything that throws counts as a failure, and the remaining tests still run
+trap { Add-Failure ("unexpected error: {0}`n{1}" -f $_.Exception.Message, $_.InvocationInfo.PositionMessage); continue }
 
 Import-Module (Join-Path $root 'windows\lib\Config3060.psm1') -Force -DisableNameChecking
 
@@ -72,9 +84,9 @@ function Test-Cli([string]$Name, [string[]]$CmdArgs, [int]$ExitCode = 0, [string
     $rc = $LASTEXITCODE
     $okCode = if ($ExitCode -lt 0) { $rc -ne 0 } else { $rc -eq $ExitCode }
     if (-not $okCode) {
-        $script:Fail++; Write-Output ("FAIL {0}: exit code {1}, expected {2}`n{3}" -f $Name, $rc, $ExitCode, $out)
+        Add-Failure ("{0}: exit code {1}, expected {2}`n{3}" -f $Name, $rc, $ExitCode, $out)
     } elseif ($Match -and $out -notmatch $Match) {
-        $script:Fail++; Write-Output ("FAIL {0}: output does not match /{1}/`n{2}" -f $Name, $Match, $out)
+        Add-Failure ("{0}: output does not match /{1}/`n{2}" -f $Name, $Match, $out)
     } else { $script:Pass++ }
 }
 
